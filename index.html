@@ -62,8 +62,7 @@ textarea{width:100%;height:120px;background:#0f141d;color:var(--ink);border:1px 
       <option value="bars">OHLC bars</option><option value="line">Line</option><option value="area">Area</option><option value="baseline">Baseline</option>
     </select>
     <button id="bInd">+ Indicators</button>
-    <button id="bHL" title="Click the chart to place a horizontal line">H-line</button>
-    <button id="bTL" title="Click two points on the chart">Trend line</button>
+    <select id="drawTool" title="86 drawing tools - pick one, then click/tap the chart"><option value="">✏ Draw…</option><optgroup label="Lines"><option value="trend-line">Trend line</option><option value="ray">Ray</option><option value="extended-line">Extended line</option><option value="info-line">Info line</option><option value="trend-angle">Trend angle</option><option value="horizontal-line">Horizontal line</option><option value="horizontal-ray">Horizontal ray</option><option value="vertical-line">Vertical line</option><option value="cross-line">Cross line</option></optgroup><optgroup label="Channels"><option value="parallel-channel">Parallel channel</option><option value="regression-trend">Regression trend</option><option value="flat-top-bottom">Flat top bottom</option><option value="disjoint-channel">Disjoint channel</option></optgroup><optgroup label="Fibonacci"><option value="fib-retracement">Fib retracement</option><option value="trend-based-fib-extension">Trend based fib extension</option><option value="fib-channel">Fib channel</option><option value="fib-time-zone">Fib time zone</option><option value="fib-speed-resistance-fan">Fib speed resistance fan</option><option value="fib-circles">Fib circles</option><option value="fib-spiral">Fib spiral</option><option value="fib-wedge">Fib wedge</option><option value="trend-based-fib-time">Trend based fib time</option></optgroup><optgroup label="Pitchforks & Gann"><option value="pitchfork">Pitchfork</option><option value="schiff-pitchfork">Schiff pitchfork</option><option value="modified-schiff-pitchfork">Modified schiff pitchfork</option><option value="inside-pitchfork">Inside pitchfork</option><option value="pitchfan">Pitchfan</option><option value="gann-fan">Gann fan</option><option value="gann-box">Gann box</option><option value="gann-square">Gann square</option></optgroup><optgroup label="Measure & trade plan"><option value="long-position">Long position</option><option value="short-position">Short position</option><option value="price-range">Price range</option><option value="date-range">Date range</option><option value="date-and-price-range">Date and price range</option><option value="position-forecast">Position forecast</option></optgroup><optgroup label="Volume"><option value="anchored-vwap">Anchored vwap</option><option value="fixed-range-volume-profile">Fixed range volume profile</option><option value="anchored-volume-profile">Anchored volume profile</option></optgroup><optgroup label="Patterns & Elliott"><option value="abcd-pattern">Abcd pattern</option><option value="xabcd-pattern">XABCD pattern</option><option value="head-and-shoulders">Head and shoulders</option><option value="triangle-pattern">Triangle pattern</option><option value="three-drives-pattern">Three drives pattern</option><option value="elliott-impulse">Elliott impulse</option><option value="elliott-correction">Elliott correction</option></optgroup><optgroup label="Shapes & marks"><option value="rectangle">Rectangle</option><option value="rotated-rectangle">Rotated rectangle</option><option value="circle">Circle</option><option value="ellipse">Ellipse</option><option value="triangle">Triangle</option><option value="arrow">Arrow</option><option value="arrow-mark-up">Arrow mark up</option><option value="arrow-mark-down">Arrow mark down</option><option value="price-label">Price label</option><option value="flag-mark">Flag mark</option><option value="path">Path</option><option value="polyline">Polyline</option><option value="brush">Brush</option><option value="highlighter">Highlighter</option></optgroup></select>
     <button id="bAL" title="Click the chart to set a price alert">Alert</button>
     <button id="bDraw">Drawings</button>
     <button id="bSet">Settings</button>
@@ -98,6 +97,8 @@ textarea{width:100%;height:120px;background:#0f141d;color:var(--ink);border:1px 
     <h3>Drawings & alerts <button data-close>✕</button></h3>
     <div class="row"><label>Price to beat line (Kalshi)</label><input id="beat" type="number" step="any" placeholder="price"><button id="beatSet">Set</button></div>
     <div id="drawList"></div>
+    <div class="muted">Tool drawings: tap one to select it, drag its dots to move, press Delete (or tap ✕ below) to remove. They save per market.</div>
+    <button id="delSel">Delete selected drawing</button>
     <button id="clearDraw">Clear all drawings for this market</button>
   </div>
 
@@ -113,6 +114,7 @@ textarea{width:100%;height:120px;background:#0f141d;color:var(--ink);border:1px 
 </div>
 
 <script src="lightweight-charts.js"></script>
+<script src="drawing.js"></script>
 <script src="indicators.js"></script>
 <script>
 {
@@ -200,6 +202,7 @@ const SET = [
   ['Volume (quick toggle - or add Volume indicator for its own pane)', [
     ['volOn','Volume under candles',false,'bool'],['volUp','Volume up','#22ab94','color'],['volDown','Volume down','#f23645','color'],['volOpacity','Volume opacity (0-1)',0.4,'num'],['volHeight','Volume height (0.05-0.6)',0.2,'num'],
   ]],
+  ['Drawing tools', [['drawMagnet','Snap to candles (magnet)','weak','sel',['off','weak','strong']],['drawStay','Keep tool on after placing',false,'bool'],['drawsVisible','Show drawings',true,'bool']]],
   ['Alerts', [['sound','Beep on alerts',true,'bool'],['flash','Flash banner on alerts',true,'bool']]],
 ];
 const DEFAULT_S = Object.fromEntries(SET.flatMap(g => g[1].map(r => [r[0], r[2]])));
@@ -208,7 +211,8 @@ const DEFAULT_S = Object.fromEntries(SET.flatMap(g => g[1].map(r => [r[0], r[2]]
 const KEY = 'masterchart.state.v1', LKEY = 'masterchart.layouts.v1';
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const saveLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-let S = Object.assign({ sym:'BTC', custom:'', source:'auto', tf:60, ctype:'candles', inds:[], draw:{}, beat:{}, set:{} }, load(KEY, {}));
+let S = Object.assign({ sym:'BTC', custom:'', source:'auto', tf:60, ctype:'candles', inds:[], draw:{}, dwg:{}, beat:{}, set:{} }, load(KEY, {}));
+S.dwg = S.dwg || {};
 S.set = Object.assign({}, DEFAULT_S, S.set);
 const persist = () => saveLS(KEY, S);
 let uid = Date.now();
@@ -320,7 +324,7 @@ async function loadMarket() {
 }
 
 /* ------------------------------------------------------------------ chart */
-let chart = null, main = null, volS = null, indSeries = [], priceLines = [], trendSeries = [], beatLine = null;
+let dm = null, chart = null, main = null, volS = null, indSeries = [], priceLines = [], trendSeries = [], beatLine = null;
 const LS = { solid: LC.LineStyle.Solid, dotted: LC.LineStyle.Dotted, dashed: LC.LineStyle.Dashed };
 const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 
@@ -338,6 +342,7 @@ function priceFormat() {
 
 function build() {
   const s = S.set, keepRange = chart && chart.timeScale().getVisibleLogicalRange();
+  if (dm) { try { dm.destroy(); } catch {} dm = null; }
   if (chart) chart.remove();
   indSeries = []; priceLines = []; trendSeries = []; beatLine = null; volS = null;
   chart = LC.createChart($('chart'), {
@@ -389,6 +394,15 @@ function build() {
     indSeries.push({ ind, def, made });
   }
   const panes = chart.panes(); panes.forEach((p, i) => p.setStretchFactor(i === 0 ? 3 : 1));
+  try {
+    const key = symKey();
+    dm = new LightweightChartsDrawing.DrawingManager(chart, main, { magnet: S.set.drawMagnet, bars: () => candles, touchHitTolerance: 22,
+      stayInDrawingMode: !!S.set.drawStay, interval: TFS.find(t => t[1] === S.tf)[0] });
+    dm.importJSON(S.dwg[key] || '[]');
+    if (S.set.drawsVisible === false) dm.setDrawingsVisible(false);
+    dm.on('change', () => { S.dwg[key] = dm.exportJSON(); persist(); });
+    dm.on('tool', k => { $('drawTool').value = k || ''; });
+  } catch (e) { console.warn('drawing tools unavailable', e); dm = null; }
   chart.subscribeCrosshairMove(onHover);
   drawData(true);
   drawDrawings();
@@ -464,7 +478,7 @@ const symKey = () => (S.custom || S.sym).trim();
 const drawings = () => (S.draw[symKey()] = S.draw[symKey()] || []);
 function setTool(t) {
   tool = tool === t ? null : t; tlFirst = null;
-  ['bHL','bTL','bAL'].forEach(b => $(b).classList.toggle('on', ({ bHL:'hline', bTL:'tline', bAL:'alert' })[b] === tool));
+  $('bAL').classList.toggle('on', tool === 'alert');
   $('hint').style.display = tool ? 'block' : 'none';
   $('hint').textContent = tool === 'tline' ? 'Click the first point (Esc to cancel)' : tool ? 'Click the chart at the price you want (Esc to cancel)' : '';
 }
@@ -604,7 +618,8 @@ $('bInd').onclick = () => { renderActive(); openDrawer('dInd'); };
 $('bSet').onclick = () => { renderSettings(); openDrawer('dSet'); };
 $('bDraw').onclick = () => { renderDrawList(); $('beat').value = S.beat[symKey()] || ''; openDrawer('dDraw'); };
 $('bLay').onclick = () => { renderLayouts(); openDrawer('dLay'); };
-$('bHL').onclick = () => setTool('hline'); $('bTL').onclick = () => setTool('tline'); $('bAL').onclick = () => setTool('alert');
+$('bAL').onclick = () => { if (dm) dm.setTool(null); setTool('alert'); };
+$('drawTool').onchange = () => { setTool(null); if (dm) dm.setTool($('drawTool').value || null); };
 addEventListener('keydown', e => { if (e.key === 'Escape') setTool(null); });
 $('dDraw').addEventListener('click', e => {
   const d = e.target.dataset;
@@ -613,7 +628,8 @@ $('dDraw').addEventListener('click', e => {
 });
 $('dDraw').addEventListener('change', e => { const d = e.target.dataset; if (d.dcol) { drawings().find(x => x.id == d.dcol).color = e.target.value; persist(); drawDrawings(); } });
 $('beatSet').onclick = () => { const v = +$('beat').value; if (v > 0) S.beat[symKey()] = v; else delete S.beat[symKey()]; persist(); drawDrawings(); };
-$('clearDraw').onclick = () => { S.draw[symKey()] = []; delete S.beat[symKey()]; persist(); drawDrawings(); };
+$('delSel').onclick = () => { if (dm) for (const id of dm.selection()) dm.remove(id); };
+$('clearDraw').onclick = () => { S.draw[symKey()] = []; S.dwg[symKey()] = '[]'; delete S.beat[symKey()]; if (dm) dm.clear(); persist(); drawDrawings(); };
 
 function syncBar() {
   symSel.value = S.sym; $('custom').value = S.custom; $('srcSel').value = S.source; $('ctype').value = S.ctype;
