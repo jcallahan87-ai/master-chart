@@ -41,7 +41,7 @@ main{padding:12px 12px 40px}
 input{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt)}
 .bk-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bk-h b{font-size:17px}
 .st{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
-.st.BUY{color:var(--up);border-color:#1f6b52;background:#0d1d18}.st.BUILDING{color:var(--gold)}.st.LATE{color:var(--dn)}
+.st.BUY{color:var(--up);border-color:#1f6b52;background:#0d1d18}.st.BUILDING{color:var(--gold)}.st.LATE{color:var(--dn)}.st.HIGHRISK{color:#fff;background:#5a1a24;border-color:var(--dn)}
 .sz{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:9px 8px;border-radius:10px;border:1px solid transparent;margin:3px 0}
 .sz.sel{border-color:var(--acc);background:#16143a}.sz .k{font:700 15px ui-monospace,Menlo,monospace}.sz .lg{font-size:13px;color:var(--mut)}
 .sz .jc{font:700 17px ui-monospace,Menlo,monospace;text-align:right}.sz .mx{grid-column:2/4;font-size:13px}
@@ -129,16 +129,19 @@ function renderBaskets(){
     const sel=SEL[b.f]!=null&&b.s.some(z=>z[0]===SEL[b.f])?SEL[b.f]:b.bk;
     const st=b.st==="BUY WINDOW"?"BUY":b.st;
     const rows=b.s.map(z=>`<div class="sz ${z[0]===sel?"sel":""}" data-f="${b.f}" data-k="${z[0]}"><span class="k">${z[0]} legs${z[0]===b.bk?" ★":""}</span><span class="lg">${z[1].split(",").join(" · ")}</span><span class="jc ${z[2]>=.8?"UP":z[2]>=.7?"":"DOWN"}">${Math.round(z[2]*100)}%</span><span class="mx">pay up to <b>${Math.round(z[4]*100)}¢</b> <span class="mut">(legs alone ~${Math.round(z[3]*100)}¢)</span></span></div>`).join("")||'<span class="mut">Not enough legs on one side yet.</span>';
-    return `<div class="card ${b.st==="BUY WINDOW"?"combo":""}"><div class="bk-h"><b>${b.f}</b><span class="${b.sd}" style="font-weight:700">ALL ${b.sd}</span><span style="flex:1"></span><span class="st ${st}">${b.st}</span></div>${rows}
+    const H=b.h?`<div style="font-size:12px;margin:-2px 0 6px" class="${b.h[3]==="PAUSED"?"DOWN":b.h[3]==="WATCH"?"warn":"mut"}">Honesty: said ${Math.round(b.h[0]*100)}% · won ${Math.round(b.h[1]*100)}% · ${b.h[2]} rounds · ${b.h[3]}</div>`:"";
+    return `<div class="card ${b.st==="BUY WINDOW"?"combo":""}"><div class="bk-h"><b>${b.f}</b>${b.tst?'<span class="st">TEST</span>':""}<span class="${b.sd}" style="font-weight:700">${b.lb||("ALL "+b.sd)}</span><span style="flex:1"></span><span class="st ${st.replace(" ","")}">${b.st}</span></div>${H}${rows}
      ${(b.w||[]).map(w=>`<div class="wn">⚠ ${w}</div>`).join("")}
      ${b.s.length?`<div class="qrow"><input inputmode="numeric" placeholder="Kalshi quote for ★ / picked size (¢)" data-q="${b.f}" value="${QUOTE[b.f]||""}"><span class="verdict" id="v-${b.f}"></span></div>`:""}</div>`}).join("")
-   +'<p class="mut" style="font-size:12px;margin:0 0 12px">Win % = all legs win, counting how these markets move together (checked on 3 days of real rounds). Tap a size, type the price Kalshi quotes for that combo: BUY if it is at or under "pay up to". Buy window = minutes 8–11.</p>';
+   +'<p class="mut" style="font-size:12px;margin:0 0 12px">Win % = all legs win, counting how these markets move together (checked on real rounds). Tap a size, type the price Kalshi quotes for that combo: BUY if it is at or under "pay up to". Buy window: crypto/metals/oil minutes 8–11, Treasuries 6–10, FX 9.5–11.5. HIGH RISK = quiet hours, a Fed/event window or a market-wide shock: pass. Honesty = how often that group really won vs what it said.</p>';
   document.querySelectorAll(".sz").forEach(el=>el.onclick=()=>{SEL[el.dataset.f]=+el.dataset.k;bkTs=null;renderBaskets()});
   document.querySelectorAll("[data-q]").forEach(el=>{el.oninput=()=>{QUOTE[el.dataset.q]=el.value;verdict(el.dataset.q)};verdict(el.dataset.q)});
 }
 function verdict(f){const b=(S.bk||[]).find(x=>x.f===f),v=$("v-"+f);if(!b||!v)return;
   const k=SEL[f]!=null&&b.s.some(z=>z[0]===SEL[f])?SEL[f]:b.bk,z=b.s.find(z=>z[0]===k),q=parseFloat(QUOTE[f]);
   if(!z||!q){v.textContent="";return} const mx=z[4]*100;
+  if(b.st==="HIGH RISK"){v.textContent="PASS (high risk)";v.className="verdict DOWN";return}
+  if(b.h&&b.h[3]==="PAUSED"){v.textContent="PASS (paused)";v.className="verdict DOWN";return}
   v.textContent=q<=mx?"BUY ✓":"PASS"; v.className="verdict "+(q<=mx?"UP":"DOWN");}
 
 let tkKey=null, flipN=0, tookOpen=false;
