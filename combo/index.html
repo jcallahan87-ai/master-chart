@@ -141,18 +141,20 @@ function verdict(f){const b=(S.bk||[]).find(x=>x.f===f),v=$("v-"+f);if(!b||!v)re
 let tkKey=null;
 function renderTicket(){
   if(!S) return; const T=S.tk;
-  const key=T?T.rc+T.mn:"none"; if(key===tkKey) return; tkKey=key;
+  const key=T?T.rc+T.mn+T.full.map(x=>(x[4]||"")+(x[5]||"")).join(""):"none"; if(key===tkKey) return; tkKey=key;
   if(!T||!T.full||!T.full.length||T.rc!==S.rc){$("ticket").innerHTML='<div class="card combo"><p class="h">Minute-2 ticket</p><span class="mut">Builds 2 minutes into the round from every market (Treasuries, FX, commodities, crypto).</span></div>';return}
   let g=null, h="";
-  for(const [lab,sd,a,grp] of T.full){const gn={F:"Financials",M:"Commodities",X:"Crypto"}[grp]||"";
+  for(const [lab,sd,a,grp,st,la] of T.full){const gn={F:"Financials",M:"Commodities",X:"Crypto"}[grp]||"";
     if(gn!==g){h+=`<div class="tk-g">${gn}</div>`;g=gn}
-    h+=`<div class="tk-l ${T.core.includes(lab)?"core":""}"><b>${lab}</b><span><span class="${sd}" style="font-weight:700">${sd}</span> <span class="mut">${Math.round(a*100)}¢</span></span></div>`}
+    const icon=st==="o"?'<span class="UP">✓</span>':st==="w"?'<span class="warn">⚠</span>':st==="x"?'<span class="DOWN">✗ flipped</span>':'';
+    const live=la!=null&&st?` <span class="mut">→ ${Math.round(la*100)}¢</span>`:"";
+    h+=`<div class="tk-l ${T.core.includes(lab)?"core":""}" style="${st==="x"?"opacity:.55;text-decoration:line-through":""}"><b>${lab}</b><span><span class="${sd}" style="font-weight:700">${sd}</span> <span class="mut">${Math.round(a*100)}¢</span>${live} ${icon}</span></div>`}
   const core=T.full.filter(x=>T.core.includes(x[0])), pc=core.reduce((p,x)=>p*x[2],1), pf=T.full.reduce((p,x)=>p*x[2],1);
   const R=T.rec||{}, rl=k=>R[k]?`${R[k].w}/${R[k].n} hit · ${R[k].one_away} one-away · $${R[k].pnl}`:"no graded tickets yet";
   $("ticket").innerHTML=`<div class="card combo"><div class="bk-h"><b>MINUTE-2 TICKET</b><span style="flex:1"></span><span class="st">built minute ${T.mn}</span></div>${h}
    <div class="tk-pay"><div><span class="mut">CORE ★ ${core.length} legs</span><b>~${Math.round(1/pc)}x</b></div><div><span class="mut">FULL ${T.full.length} legs</span><b>~${Math.round(1/pf)}x</b></div></div>
    ${(T.out||[]).map(o=>`<div class="wn">${o}</div>`).join("")}
-   <p class="mut" style="font-size:12px;margin:8px 0 0">Prices from minute 2 - skip any leg that flipped side before you buy. Record: core ${rl("core")} · full ${rl("full")}. $1–2 only.</p></div>`;
+   <p class="mut" style="font-size:12px;margin:8px 0 0">Live check every 30 s: ✓ still good · ⚠ weaker than at minute 2 · ✗ flipped - drop it. Record: core ${rl("core")} · full ${rl("full")}. $1–2 only.</p></div>`;
 }
 function render(){
   if(!S) return;
