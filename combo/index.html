@@ -39,6 +39,14 @@ main{padding:12px 12px 40px}
 .mut{color:var(--mut)}.warn{color:var(--gold)}
 .stat{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat div{background:var(--card2);border-radius:10px;padding:10px}.stat b{display:block;font-size:20px}
 input{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt)}
+.bk-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bk-h b{font-size:17px}
+.st{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.st.BUY{color:var(--up);border-color:#1f6b52;background:#0d1d18}.st.BUILDING{color:var(--gold)}.st.LATE{color:var(--dn)}
+.sz{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:9px 8px;border-radius:10px;border:1px solid transparent;margin:3px 0}
+.sz.sel{border-color:var(--acc);background:#16143a}.sz .k{font:700 15px ui-monospace,Menlo,monospace}.sz .lg{font-size:13px;color:var(--mut)}
+.sz .jc{font:700 17px ui-monospace,Menlo,monospace;text-align:right}.sz .mx{grid-column:2/4;font-size:13px}
+.qrow{display:flex;gap:8px;align-items:center;margin-top:8px}.qrow input{flex:1}.verdict{font-weight:700;font-size:16px;min-width:70px;text-align:right}
+.wn{font-size:12px;color:var(--gold);margin-top:6px}
 </style>
 </head>
 <body>
@@ -60,7 +68,7 @@ input{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid v
 </div>
 <main>
   <section id="t-combo">
-    <div class="card combo"><p class="h">This round's combo</p><div id="combo"><span class="mut">No combo yet this round.</span></div></div>
+    <div id="baskets"><div class="card combo"><span class="mut">Group baskets show up from minute 5.</span></div></div>
     <div class="card"><p class="h">Closest to becoming legs</p><div id="close"></div></div>
     <div class="card"><p class="h">Latest alerts</p><div id="alerts-mini"></div></div>
   </section>
@@ -103,6 +111,27 @@ function liveCalc(m){ // recompute chance + moves with the newest price on this 
 }
 const tw=t=>t>=.35?"UP":t<=-.35?"DOWN":"FLAT", c=v=>v==null?"–":Math.round(v*100)+"¢", pc=v=>v==null?"–":Math.round(v*100)+"%";
 function fmtPx(v){return v>=1000?v.toFixed(2):v>=10?v.toFixed(3):v>=1?v.toFixed(4):v.toPrecision(4)}
+
+const SEL={}, QUOTE={}; let bkTs=null;
+function renderBaskets(){
+  if(!S||S.ts===bkTs) return; bkTs=S.ts;
+  const B=S.bk||[];
+  if(!B.length){$("baskets").innerHTML='<div class="card combo"><span class="mut">'+(S.note||"Group baskets show up from minute 5.")+'</span></div>';return}
+  $("baskets").innerHTML=B.map(b=>{
+    const sel=SEL[b.f]!=null&&b.s.some(z=>z[0]===SEL[b.f])?SEL[b.f]:b.bk;
+    const st=b.st==="BUY WINDOW"?"BUY":b.st;
+    const rows=b.s.map(z=>`<div class="sz ${z[0]===sel?"sel":""}" data-f="${b.f}" data-k="${z[0]}"><span class="k">${z[0]} legs${z[0]===b.bk?" ★":""}</span><span class="lg">${z[1].split(",").join(" · ")}</span><span class="jc ${z[2]>=.8?"UP":z[2]>=.7?"":"DOWN"}">${Math.round(z[2]*100)}%</span><span class="mx">pay up to <b>${Math.round(z[4]*100)}¢</b> <span class="mut">(legs alone ~${Math.round(z[3]*100)}¢)</span></span></div>`).join("")||'<span class="mut">Not enough legs on one side yet.</span>';
+    return `<div class="card ${b.st==="BUY WINDOW"?"combo":""}"><div class="bk-h"><b>${b.f}</b><span class="${b.sd}" style="font-weight:700">ALL ${b.sd}</span><span style="flex:1"></span><span class="st ${st}">${b.st}</span></div>${rows}
+     ${(b.w||[]).map(w=>`<div class="wn">⚠ ${w}</div>`).join("")}
+     ${b.s.length?`<div class="qrow"><input inputmode="numeric" placeholder="Kalshi quote for ★ / picked size (¢)" data-q="${b.f}" value="${QUOTE[b.f]||""}"><span class="verdict" id="v-${b.f}"></span></div>`:""}</div>`}).join("")
+   +'<p class="mut" style="font-size:12px;margin:0 0 12px">Win % = all legs win, counting how these markets move together (checked on 3 days of real rounds). Tap a size, type the price Kalshi quotes for that combo: BUY if it is at or under "pay up to". Buy window = minutes 8–11.</p>';
+  document.querySelectorAll(".sz").forEach(el=>el.onclick=()=>{SEL[el.dataset.f]=+el.dataset.k;bkTs=null;renderBaskets()});
+  document.querySelectorAll("[data-q]").forEach(el=>{el.oninput=()=>{QUOTE[el.dataset.q]=el.value;verdict(el.dataset.q)};verdict(el.dataset.q)});
+}
+function verdict(f){const b=(S.bk||[]).find(x=>x.f===f),v=$("v-"+f);if(!b||!v)return;
+  const k=SEL[f]!=null&&b.s.some(z=>z[0]===SEL[f])?SEL[f]:b.bk,z=b.s.find(z=>z[0]===k),q=parseFloat(QUOTE[f]);
+  if(!z||!q){v.textContent="";return} const mx=z[4]*100;
+  v.textContent=q<=mx?"BUY ✓":"PASS"; v.className="verdict "+(q<=mx?"UP":"DOWN");}
 function render(){
   if(!S) return;
   const left=(Date.parse(S.rc)-Date.now())/1000, inMin=Math.floor((900-left)/60);
@@ -112,7 +141,6 @@ function render(){
   $("feed").textContent="laptop: "+(age<240?age+"s ago":"LATE "+Math.round(age/60)+"m"); $("feed").className="chip "+(age<240?"on":"off");
   $("live").textContent="live prices: "+(Date.now()-liveAt<15000?"on":"–"); $("live").className="chip "+(Date.now()-liveAt<15000?"on":"off");
   const ms=S.m||[]; $("legs").textContent=ms.filter(m=>m.ok).length;
-  $("combo").innerHTML=S.combo&&S.combo.length?S.combo.map(l=>{const p=l.split(" ");return `<div class="leg"><span><b>${p[0]}</b> <span class="${p[1]}">${p[1]}</span></span><span>${p.slice(2).join(" ")}</span></div>`}).join("")+'<p class="mut" style="margin:8px 0 0">Sell when the combo is worth 90¢. $1–2 paper.</p>':`<span class="mut">${S.note||"No combo yet this round."}</span>`;
   const rows=ms.map(m=>({m,L:liveCalc(m)}));
   const close=rows.filter(r=>r.m.a!=null).sort((a,b)=>(b.m.ok-a.m.ok)||((b.L?b.L.p:b.m.p)-(a.L?a.L.p:a.m.p))).slice(0,5);
   $("close").innerHTML=close.map(r=>`<div class="leg"><span><b>${r.m.n}</b> <span class="${r.m.sd}">${r.m.sd||""}</span> <span class="mut">${c(r.m.a)}</span></span><span>${pc(r.L?r.L.p:r.m.p)} <span class="mut" style="font-size:12px">${r.m.ok?"LEG":r.m.w}</span></span></div>`).join("")||'<span class="mut">Prices load in minutes 4–11.</span>';
@@ -140,7 +168,7 @@ async function pull(){ // newest snapshot from the laptop scout (via the private
   if(!TOPIC){$("feed").textContent="laptop: add relay code (Record tab)";return}
   try{const r=await fetch(`https://ntfy.sh/${encodeURIComponent(TOPIC)}/json?poll=1&since=latest`,{cache:"no-store"});const t=await r.text();
    const lines=t.trim().split("\n").filter(Boolean);for(const ln of lines){const o=JSON.parse(ln);if(o.event==="message"&&o.message){const snap=JSON.parse(o.message);if(!S||snap.ts>=S.ts)S=snap}}
-   if(S)alertsCheck();render()}catch(e){}}
+   if(S){alertsCheck();renderBaskets()}render()}catch(e){}}
 function alertsCheck(){const A=S.al||[];const n=A[A.length-1];if(!n)return;
  if(lastAlert!==null&&n.i!==lastAlert&&n.k!=="info"){const fl=$("flash");fl.style.display="block";fl.style.background={combo:"#2b2270",sell:"#0f4a35",win:"#0f4a35",loss:"#5a1a26"}[n.k]||"#222";fl.className="pulse";
   fl.innerHTML=n.h+`<div style="font-size:15px;font-weight:500;white-space:pre-line;margin-top:6px">${n.b}</div><div class="mut" style="font-size:12px;margin-top:6px">tap to close</div>`;fl.onclick=()=>fl.style.display="none";beep(n.k);document.title="🔔 "+n.h}
