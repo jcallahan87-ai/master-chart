@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Combo Scout">
+<meta name="theme-color" content="#07090d">
+<title>Combo Scout</title>
+<style>
+:root{--bg:#07090d;--card:#10141c;--card2:#151a24;--line:#212836;--txt:#e9edf4;--mut:#8b94a6;--up:#2fd39a;--dn:#ff5b6e;--acc:#8a7bff;--gold:#f3bd4f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 -apple-system,system-ui,Segoe UI,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.top{position:sticky;top:0;z-index:5;background:rgba(7,9,13,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) 14px 10px}
+.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+.clock{font:700 30px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1px}
+.lab{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.chip{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.on{color:var(--up);border-color:#1f6b52}.chip.off{color:var(--dn);border-color:#6b2a33}
+button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 11px}
+.tabs{display:flex;gap:6px;margin-top:8px}.tabs button{flex:1;padding:7px 0;font-size:13px}.tabs button.sel{background:var(--acc);border-color:var(--acc)}
+main{padding:12px 12px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.h{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin:0 0 8px}
+.combo{border-color:var(--acc);background:#121130}
+.leg{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:16px}.leg:last-child{border:0}
+.YES{color:var(--up)}.NO{color:var(--dn)}.UP{color:var(--up)}.DOWN{color:var(--dn)}.FLAT{color:var(--mut)}
+.m{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.m.ok{border-color:#1f6b52;background:#0d1d18}
+.mh{display:flex;align-items:center;gap:8px}.mh b{font-size:16px}.fam{font-size:11px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;text-align:center}
+.grid .v{font:600 16px ui-monospace,Menlo,monospace}.grid .l{font-size:10px;color:var(--mut);text-transform:uppercase}
+.why{font-size:12px;color:var(--mut);margin-top:6px}.m.ok .why{color:var(--up);font-weight:600}
+.al{padding:8px 0;border-bottom:1px dashed var(--line)}.al:last-child{border:0}
+.k-combo{color:#b3a9ff}.k-sell,.k-win{color:var(--up)}.k-loss{color:var(--dn)}.k-info{color:var(--mut)}
+#flash{display:none;position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:20;border-radius:16px;padding:16px;font-size:18px;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}.pulse{animation:pulse .6s 5}
+.mut{color:var(--mut)}.warn{color:var(--gold)}
+.stat{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat div{background:var(--card2);border-radius:10px;padding:10px}.stat b{display:block;font-size:20px}
+input{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt)}
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<div class="top">
+  <div class="row">
+    <div><div class="lab">Round left</div><div class="clock" id="clock">--:--</div></div>
+    <div><div class="lab">Minute</div><div class="clock" style="font-size:20px" id="minute">--</div></div>
+    <div><div class="lab">Legs</div><div class="clock" style="font-size:20px" id="legs">0</div></div>
+    <div class="sp"></div>
+    <button id="snd">🔔 Sound</button>
+  </div>
+  <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+    <span class="chip" id="feed">laptop: waiting</span>
+    <span class="chip" id="live">live prices: –</span>
+    <span class="chip warn">PAPER</span>
+  </div>
+  <div class="tabs"><button data-t="combo" class="sel">Combo</button><button data-t="board">Board</button><button data-t="alerts">Alerts</button><button data-t="record">Record</button></div>
+</div>
+<main>
+  <section id="t-combo">
+    <div class="card combo"><p class="h">This round's combo</p><div id="combo"><span class="mut">No combo yet this round.</span></div></div>
+    <div class="card"><p class="h">Closest to becoming legs</p><div id="close"></div></div>
+    <div class="card"><p class="h">Latest alerts</p><div id="alerts-mini"></div></div>
+  </section>
+  <section id="t-board" style="display:none"><div id="board"></div>
+    <p class="mut" style="font-size:12px">LEG = price 75–95¢ · our chance ≥86% and agrees with Kalshi · 1.3+ normal moves past the target · not against trend · minutes 4–11. Chance and moves update live on this phone; prices update from the laptop.</p></section>
+  <section id="t-alerts" style="display:none"><div class="card"><div id="alerts"></div></div></section>
+  <section id="t-record" style="display:none">
+    <div class="card"><p class="h">Paper record (laptop scout)</p><div class="stat" id="rec"></div><p class="mut" id="verdict" style="margin:10px 0 0"></p></div>
+    <div class="card"><p class="h">Connection</p><p class="mut" style="margin:0 0 8px;font-size:13px">Relay code (from the laptop scout):</p><input id="topic" placeholder="scout-relay-…" autocapitalize="off" autocorrect="off"><p class="mut" style="font-size:12px">Saved on this phone. Add this page to your Home Screen (Share → Add to Home Screen) for a full-screen app.</p></div>
+  </section>
+</main>
+<script>
+const MK={BTC:["BTC","crypto","avg60"],ETH:["ETH","crypto","avg60"],SOL:["SOL","crypto","avg60"],XRP:["XRP","crypto","avg60"],DOGE:["DOGE","crypto","avg60"],BNB:["BNB","crypto","avg60"],ZEC:["ZEC","crypto","avg60"],NEAR:["NEAR","crypto","avg60"],HYPE:["HYPE","crypto","avg60"],
+ GOLD:["xyz:GOLD","precious","close"],SILVER:["xyz:SILVER","precious","close"],PLATINUM:["xyz:PLATINUM","precious","close"],PALLADIUM:["xyz:PALLADIUM","precious","close"],COPPER:["xyz:COPPER","copper","close"],WTI:["xyz:CL","oil","close"],BRENT:["xyz:BRENTOIL","oil","close"],NATGAS:["xyz:NATGAS","gas","close"]};
+const PY={GOLD:"765d2ba906dbc32ca17cc11f5310a89e9ee1f6420508c63861f2f8ba4ee34bb2",SILVER:"f2fb02c32b055c805e7238d628e5e9dadef274376114eb1f012337cabe93871e",PLATINUM:"398e4bbc7cbf89d6648c21e08019d878967677753b3096799595c78f805a34e5",PALLADIUM:"80367e9664197f37d89a07a804dffd2101c479c7c4e8490501bc9d9e1e7f9021",COPPER:"4073f4c331bf7920a3887536093b57c78ea535e88ac09c761e5b949221c33414",BRENT:"f33ce961935076ef4dc98be75cf2126046eac1bffdcd7a0fa05ccf18b746fda6",NATGAS:"45f95717fbe158e896415d1cea33814d73e54169022a8f7bcbb815ebef92f71c",WTI:"f2464139c45f26097e0173b03207c4a490dbd8bf1b72dfbf064eeb832c7c2933"};
+const HL="https://api.hyperliquid.xyz/info";
+let S=null, live={}, pyth={}, lastAlert=null, ctx=null, liveAt=0;
+const $=id=>document.getElementById(id);
+function getTopic(){const h=new URLSearchParams(location.hash.slice(1)).get("t");if(h){try{localStorage.setItem("relay",h)}catch(e){}return h}try{return localStorage.getItem("relay")||""}catch(e){return ""}}
+let TOPIC=getTopic(); $("topic").value=TOPIC; $("topic").onchange=e=>{TOPIC=e.target.value.trim();try{localStorage.setItem("relay",TOPIC)}catch(_){};pull()};
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("sel",x===b));["combo","board","alerts","record"].forEach(t=>$("t-"+t).style.display=t===b.dataset.t?"":"none")});
+$("snd").onclick=()=>{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume();beep("info");$("snd").textContent="🔔 On"};
+function beep(k){if(!ctx)return;const f={combo:[880,1175,1568],sell:[1318,1568],win:[1046,1318],loss:[330,262],info:[660]}[k]||[660];
+ f.forEach((hz,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=hz;o.connect(g);g.connect(ctx.destination);const t=ctx.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.start(t);o.stop(t+.17)});
+ if(navigator.vibrate)navigator.vibrate([200,80,200]);}
+function erf(x){const s=x<0?-1:1;x=Math.abs(x);const t=1/(1+.3275911*x);const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return s*y}
+const ncdf=z=>.5*(1+erf(z/Math.SQRT2));
+function liveCalc(m){ // recompute chance + moves with the newest price on this phone
+  const meta=MK[m.n]; if(!meta||!m.k||!m.sg||!S) return null;
+  let px=null;
+  if(pyth[m.n]&&Date.now()/1000-pyth[m.n][1]<120) px=pyth[m.n][0];
+  else if(live[meta[0]]!=null&&m.bz!=null) px=live[meta[0]]+m.bz;
+  if(px==null) return null;
+  const left=Math.max(1,(Date.parse(S.rc)-Date.now())/1000);
+  const te=meta[2]==="avg60"?(left>60?left-40:Math.max(left/3,1)):left;
+  const sd=m.sg*(m.vi||1.25)/Math.sqrt(60)*Math.sqrt(te);
+  let z=Math.log(px/m.k)/sd; const mv=Math.abs(z); z+=(m.tw==null?.12:m.tw)*(m.t||0);
+  const pu=Math.min(Math.max(ncdf(z),.01),.99), side=pu>=.5?"YES":"NO";
+  return {px,pu,side,p:side==="YES"?pu:1-pu,mv};
+}
+const tw=t=>t>=.35?"UP":t<=-.35?"DOWN":"FLAT", c=v=>v==null?"–":Math.round(v*100)+"¢", pc=v=>v==null?"–":Math.round(v*100)+"%";
+function fmtPx(v){return v>=1000?v.toFixed(2):v>=10?v.toFixed(3):v>=1?v.toFixed(4):v.toPrecision(4)}
+function render(){
+  if(!S) return;
+  const left=(Date.parse(S.rc)-Date.now())/1000, inMin=Math.floor((900-left)/60);
+  $("clock").textContent=left>0?Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0"):"0:00";
+  $("minute").textContent=(left>0?inMin+1:15)+"/15"; $("minute").className="clock "+(inMin>=4&&inMin<=10?"UP":"");
+  const age=Math.round(Date.now()/1000-S.ts);
+  $("feed").textContent="laptop: "+(age<240?age+"s ago":"LATE "+Math.round(age/60)+"m"); $("feed").className="chip "+(age<240?"on":"off");
+  $("live").textContent="live prices: "+(Date.now()-liveAt<15000?"on":"–"); $("live").className="chip "+(Date.now()-liveAt<15000?"on":"off");
+  const ms=S.m||[]; $("legs").textContent=ms.filter(m=>m.ok).length;
+  $("combo").innerHTML=S.combo&&S.combo.length?S.combo.map(l=>{const p=l.split(" ");return `<div class="leg"><span><b>${p[0]}</b> <span class="${p[1]}">${p[1]}</span></span><span>${p.slice(2).join(" ")}</span></div>`}).join("")+'<p class="mut" style="margin:8px 0 0">Sell when the combo is worth 90¢. $1–2 paper.</p>':`<span class="mut">${S.note||"No combo yet this round."}</span>`;
+  const rows=ms.map(m=>({m,L:liveCalc(m)}));
+  const close=rows.filter(r=>r.m.a!=null).sort((a,b)=>(b.m.ok-a.m.ok)||((b.L?b.L.p:b.m.p)-(a.L?a.L.p:a.m.p))).slice(0,5);
+  $("close").innerHTML=close.map(r=>`<div class="leg"><span><b>${r.m.n}</b> <span class="${r.m.sd}">${r.m.sd||""}</span> <span class="mut">${c(r.m.a)}</span></span><span>${pc(r.L?r.L.p:r.m.p)} <span class="mut" style="font-size:12px">${r.m.ok?"LEG":r.m.w}</span></span></div>`).join("")||'<span class="mut">Prices load in minutes 4–11.</span>';
+  $("board").innerHTML=rows.map(({m,L})=>{const meta=MK[m.n]||[];const side=L?L.side:m.sd;
+    return `<div class="m ${m.ok?"ok":""}"><div class="mh"><b>${m.n}</b><span class="fam">${meta[1]||""}</span><span class="sp" style="flex:1"></span><span class="${tw(m.t||0)}">${{UP:"▲",DOWN:"▼",FLAT:"–"}[tw(m.t||0)]} ${tw(m.t||0)}</span></div>
+     <canvas id="cv-${m.n}" width="600" height="70" style="width:100%;height:42px;margin-top:4px"></canvas>
+     <div class="grid"><div><div class="v ${side||""}">${side||"–"} ${c(m.a)}</div><div class="l">side · price</div></div><div><div class="v">${pc(L?L.p:m.p)}</div><div class="l">our chance</div></div><div><div class="v">${pc(m.kp)}</div><div class="l">Kalshi</div></div><div><div class="v">${L?L.mv.toFixed(1):"–"}</div><div class="l">moves</div></div></div>
+     <div class="why">${m.ok?"✓ LEG":m.w||""}${L?` · ${fmtPx(L.px)} vs ${fmtPx(m.k)}`:""}</div></div>`}).join("");
+  drawCharts();
+  const A=(S.al||[]).slice().reverse(), ah=a=>`<div class="al"><b class="k-${a.k}">${a.t} · ${a.h}</b><div style="white-space:pre-line;font-size:14px">${a.b}</div></div>`;
+  $("alerts").innerHTML=A.map(ah).join("")||'<span class="mut">No alerts yet.</span>'; $("alerts-mini").innerHTML=A.slice(0,3).map(ah).join("")||'<span class="mut">No alerts yet.</span>';
+  const R=S.rec||{};
+  $("rec").innerHTML=R.n?`<div><span class="mut">Combos</span><b>${R.n}</b></div><div><span class="mut">Won</span><b>${R.w}/${R.n} (${Math.round(R.w/R.n*100)}%)</b></div><div><span class="mut">Break-even</span><b>${Math.round(R.avgp*100)}%</b></div><div><span class="mut">P&amp;L sell@90</span><b class="${R.sell>=0?"UP":"DOWN"}">$${R.sell}</b></div>`:'<div><span class="mut">Combos</span><b>0</b></div><div><span class="mut">Graded</span><b>–</b></div>';
+  $("verdict").textContent=!R.n?"No graded combos yet.":R.n<30?"Too early to tell - keep paper testing to 30+ combos.":(R.sell>0&&R.w/R.n>R.avgp+.05?"Edge looks real. Still $1–2 only.":"NO EDGE yet - don't size up.");
+}
+const charts={};
+async function candles(n){const meta=MK[n];if(!meta)return;const now=Date.now();if(charts[n]&&now-charts[n].at<60000)return;
+ try{const r=await fetch(HL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"candleSnapshot",req:{coin:meta[0],interval:"1m",startTime:now-45*60000,endTime:now}})});const d=await r.json();charts[n]={at:now,c:d.map(x=>+x.c)}}catch(e){}}
+function drawCharts(){if(!S)return;for(const m of S.m||[]){const cv=$("cv-"+m.n);const ch=charts[m.n];if(!cv||!ch||ch.c.length<2)continue;
+ const vals=ch.c.map(v=>v+(m.bz||0)),all=vals.concat(m.k?[m.k]:[]),lo=Math.min(...all),hi=Math.max(...all),r=(hi-lo)||1,W=cv.width,H=cv.height,g=cv.getContext("2d");
+ g.clearRect(0,0,W,H);const y=v=>H-4-(v-lo)/r*(H-8),x=i=>i/(vals.length-1)*W;
+ if(m.k){g.strokeStyle="#f3bd4f";g.setLineDash([8,8]);g.lineWidth=2;g.beginPath();g.moveTo(0,y(m.k));g.lineTo(W,y(m.k));g.stroke();g.setLineDash([])}
+ g.strokeStyle=vals[vals.length-1]>=(m.k||0)?"#2fd39a":"#ff5b6e";g.lineWidth=3;g.beginPath();vals.forEach((v,i)=>i?g.lineTo(x(i),y(v)):g.moveTo(x(i),y(v)));g.stroke()}}
+async function pull(){ // newest snapshot from the laptop scout (via the private relay)
+  if(!TOPIC){$("feed").textContent="laptop: add relay code (Record tab)";return}
+  try{const r=await fetch(`https://ntfy.sh/${encodeURIComponent(TOPIC)}/json?poll=1&since=latest`,{cache:"no-store"});const t=await r.text();
+   const lines=t.trim().split("\n").filter(Boolean);for(const ln of lines){const o=JSON.parse(ln);if(o.event==="message"&&o.message){const snap=JSON.parse(o.message);if(!S||snap.ts>=S.ts)S=snap}}
+   if(S)alertsCheck();render()}catch(e){}}
+function alertsCheck(){const A=S.al||[];const n=A[A.length-1];if(!n)return;
+ if(lastAlert!==null&&n.i!==lastAlert&&n.k!=="info"){const fl=$("flash");fl.style.display="block";fl.style.background={combo:"#2b2270",sell:"#0f4a35",win:"#0f4a35",loss:"#5a1a26"}[n.k]||"#222";fl.className="pulse";
+  fl.innerHTML=n.h+`<div style="font-size:15px;font-weight:500;white-space:pre-line;margin-top:6px">${n.b}</div><div class="mut" style="font-size:12px;margin-top:6px">tap to close</div>`;fl.onclick=()=>fl.style.display="none";beep(n.k);document.title="🔔 "+n.h}
+ lastAlert=n.i}
+async function prices(){ // live prices straight from Hyperliquid + Pyth (fast layer)
+  try{const [a,b]=await Promise.all([fetch(HL,{method:"POST",headers:{"content-type":"application/json"},body:'{"type":"allMids"}'}).then(r=>r.json()),
+    fetch(HL,{method:"POST",headers:{"content-type":"application/json"},body:'{"type":"allMids","dex":"xyz"}'}).then(r=>r.json())]);
+   for(const k in a)live[k]=+a[k];for(const k in b)live[k]=+b[k];liveAt=Date.now()}catch(e){}
+  try{const q=Object.values(PY).map(i=>"ids[]="+i).join("&");const d=await fetch("https://hermes.pyth.network/v2/updates/price/latest?parsed=true&"+q).then(r=>r.json());
+   const inv={};for(const k in PY)inv[PY[k]]=k;for(const p of d.parsed||[]){const n=inv[p.id]||inv[p.id.replace(/^0x/,"")];if(n)pyth[n]=[(+p.price.price)*Math.pow(10,+p.price.expo),+p.price.publish_time]}}catch(e){}
+  render()}
+pull();prices();setInterval(pull,10000);setInterval(prices,3000);setInterval(render,1000);
+setInterval(()=>{if(S&&$("t-board").style.display!=="none")(S.m||[]).forEach(m=>candles(m.n))},15000);
+document.querySelector('[data-t="board"]').addEventListener("click",()=>S&&(S.m||[]).forEach(m=>candles(m.n)));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){pull();prices()}});
+</script>
+</body>
+</html>
