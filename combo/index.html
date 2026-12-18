@@ -107,7 +107,7 @@ function render(){
   if(!S) return;
   const left=(Date.parse(S.rc)-Date.now())/1000, inMin=Math.floor((900-left)/60);
   $("clock").textContent=left>0?Math.floor(left/60)+":"+String(Math.floor(left%60)).padStart(2,"0"):"0:00";
-  $("minute").textContent=(left>0?inMin+1:15)+"/15"; $("minute").className="clock "+(inMin>=4&&inMin<=10?"UP":"");
+  $("minute").textContent=(left>0?inMin:15)+"/15"; $("minute").className="clock "+(inMin>=4&&inMin<=10?"UP":"");
   const age=Math.round(Date.now()/1000-S.ts);
   $("feed").textContent="laptop: "+(age<240?age+"s ago":"LATE "+Math.round(age/60)+"m"); $("feed").className="chip "+(age<240?"on":"off");
   $("live").textContent="live prices: "+(Date.now()-liveAt<15000?"on":"–"); $("live").className="chip "+(Date.now()-liveAt<15000?"on":"off");
