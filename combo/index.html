@@ -55,6 +55,9 @@ main section > p.mut{color:#5a1240;font-weight:500}
 .tk-l{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:16px}
 .tk-l.core b::after{content:" ★";color:var(--gold);font-size:12px}.tk-pay{display:flex;gap:8px;margin-top:10px}
 .tk-pay div{flex:1;background:var(--card2);border-radius:10px;padding:8px;text-align:center}.tk-pay b{display:block;font-size:20px}
+.fl-box{border:2px solid #ff4fa3;background:#1a0f1f}.fl-box.hot{background:#2a0f2a;box-shadow:0 0 0 3px #ff4fa355,0 6px 16px rgba(120,20,70,.28)}
+.fl-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}.fl-row:last-child{border:0}
+.fl-big{font:700 20px ui-monospace,Menlo,monospace}.fl-tag{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
 </style>
 </head>
 <body>
@@ -78,6 +81,7 @@ main section > p.mut{color:#5a1240;font-weight:500}
 </div>
 <main>
   <section id="t-combo">
+    <div class="card fl-box" id="flipbox"><p class="h" style="color:#ff8fc6">⚡ Scalp / Flip alert</p><div id="flip"><span class="mut">Warming up - needs ~2 min of live prices.</span></div></div>
     <div id="ticket"></div>
     <div id="baskets"><div class="card combo"><span class="mut">Group baskets show up from minute 5.</span></div></div>
     <div class="card"><p class="h">Closest to becoming legs</p><div id="close"></div></div>
@@ -270,6 +274,61 @@ async function prices(){ // live prices straight from Hyperliquid + Pyth (fast l
     fetch(HL,{method:"POST",headers:{"content-type":"application/json"},body:'{"type":"allMids","dex":"xyz"}'}).then(r=>r.json())]);
    for(const k in a)live[k]=+a[k];for(const k in b)live[k]=+b[k];liveAt=Date.now()}catch(e){}
   render()}
+
+/* ---------- SCALP / FLIP box (phone only, paper) ----------
+ Each coin: live "chance of UP" every 3 s. A FLIP = it ran one way, then turned back the
+ other way (from its 2.5-min high/low) and is still moving that way. Two coins flipping
+ to the SAME side at the same time, while that side is still cheap = scalp pair. */
+const FL={rc:null,h:{},ev:{},open:null,seen:{},log:[]};
+try{FL.log=JSON.parse(localStorage.getItem("flipLog")||"[]")}catch(e){}
+const FLC={look:150,run:.08,back:.06,cheapLo:.18,cheapHi:.62,fresh:60,win:1.30,stop:.80,follow:240};
+function flipTick(){
+  if(!S)return; const now=Date.now(), left=(Date.parse(S.rc)-now)/1000, sIn=900-left;
+  if(FL.rc!==S.rc){FL.rc=S.rc;FL.h={};FL.ev={};FL.seen={};if(FL.open)flipClose("round ended")}
+  for(const m of S.m||[]){if((MK[m.n]||[])[1]!=="crypto")continue;const L=liveCalc(m);if(!L)continue;
+    const h=FL.h[m.n]=FL.h[m.n]||[];h.push([now,L.pu]);while(h.length&&now-h[0][0]>FLC.look*1000)h.shift();
+    if(h.length<15||now-h[0][0]<90000)continue;
+    const nowP=L.pu,old=h.filter(x=>now-x[0]<=15000)[0][1];
+    let hi=-1,hiT=0,lo=2,loT=0;for(const [t,v] of h){if(v>hi){hi=v;hiT=t}if(v<lo){lo=v;loT=t}}
+    const minB4=Math.min(...h.filter(x=>x[0]<=hiT).map(x=>x[1])),maxB4=Math.max(...h.filter(x=>x[0]<=loT).map(x=>x[1]));
+    let f=null; // was rising then turned DOWN -> NO side; was falling then turned UP -> YES side
+    if(now-hiT>15000&&hi-minB4>=FLC.run&&hi-nowP>=FLC.back&&nowP<old)f={sd:"NO",sz:hi-nowP,p:1-nowP};
+    if(now-loT>15000&&maxB4-lo>=FLC.run&&nowP-lo>=FLC.back&&nowP>old){const g={sd:"YES",sz:nowP-lo,p:nowP};if(!f||g.sz>f.sz)f=g}
+    if(f)FL.ev[m.n]=Object.assign(f,{t:now}); else if(FL.ev[m.n]){FL.ev[m.n].p=FL.ev[m.n].sd==="YES"?nowP:1-nowP;
+      if((FL.ev[m.n].sd==="YES"&&nowP<old-.03)||(FL.ev[m.n].sd==="NO"&&nowP>old+.03))delete FL.ev[m.n]}}
+  for(const k in FL.ev)if(now-FL.ev[k].t>FLC.fresh*1000)delete FL.ev[k];
+  // follow the open scalp
+  if(FL.open){const o=FL.open,v=o.legs.map(n=>{const m=(S.m||[]).find(x=>x.n===n),L=m&&liveCalc(m);return L?(o.sd==="YES"?L.pu:1-L.pu):null});
+    if(v.every(x=>x!=null)){o.now=v[0]*v[1];o.peak=Math.max(o.peak,o.now);
+      if(!o.sold&&o.now>=o.e*FLC.win){o.sold=1;flipFlash(`SELL the ${o.legs.join(" + ")} combo`,`Up ~${Math.round((o.now/o.e-1)*100)}% (est ${c(o.now)} vs ${c(o.e)}). Take the scalp.`,"#0f4a35","sell")}
+      if(!o.sold&&!o.warn&&o.now<=o.e*FLC.stop){o.warn=1;flipFlash(`${o.legs.join(" + ")} turned back`,`Combo est ${c(o.now)} (paid ~${c(o.e)}). Get out or hold to settle - your call.`,"#5a1a26","loss")}}
+    if(now-o.t>FLC.follow*1000||left<20)flipClose(o.sold?"hit":"time")}
+  // pair up
+  const act=Object.entries(FL.ev).filter(([n,f])=>f.p>=FLC.cheapLo&&f.p<=FLC.cheapHi);
+  let best=null;for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){const [a,fa]=act[i],[b,fb]=act[j];
+    if(fa.sd!==fb.sd||Math.abs(fa.t-fb.t)>FLC.fresh*1000)continue;const sc=fa.sz+fb.sz;if(!best||sc>best.sc)best={sc,legs:[a,b],sd:fa.sd,e:fa.p*fb.p}}
+  FL.pair=best; const ok=sIn>=120&&left>=180;
+  if(best&&ok&&!FL.open){const key=best.legs.slice().sort().join("+")+best.sd;
+    if(!FL.seen[key]){FL.seen[key]=1;FL.open={t:now,rc:S.rc,legs:best.legs,sd:best.sd,e:best.e,now:best.e,peak:best.e};
+      flipFlash(`⚡ FLIP: ${best.legs.join(" + ")} ${best.sd}`,`Both turned ${best.sd==="YES"?"UP":"DOWN"} together. Combo est ~${c(best.e)}.\nSell at ~${c(best.e*FLC.win)} (+30%).`,"#6a1450","combo")}}
+  renderFlip(ok,left)}
+function flipClose(why){const o=FL.open;if(!o)return;FL.log.push({t:o.t,legs:o.legs,sd:o.sd,e:+o.e.toFixed(3),pk:+o.peak.toFixed(3),hit:o.peak>=o.e*FLC.win?1:0});
+  FL.log=FL.log.slice(-200);try{localStorage.setItem("flipLog",JSON.stringify(FL.log))}catch(e){}FL.open=null}
+function flipFlash(h,b,bg,k){const fl=$("flash");fl.style.display="block";fl.style.background=bg;fl.className="pulse";
+  fl.innerHTML=h+`<div style="font-size:15px;font-weight:500;white-space:pre-line;margin-top:6px">${b}</div><div class="mut" style="font-size:12px;margin-top:6px">tap to close</div>`;fl.onclick=()=>fl.style.display="none";beep(k);document.title="⚡ "+h}
+function renderFlip(ok,left){const box=$("flip");if(!box)return;const o=FL.open,n=FL.log.length,w=FL.log.filter(x=>x.hit).length;
+  const singles=Object.entries(FL.ev).map(([n,f])=>`<span class="fl-tag"><b>${n}</b> → <span class="${f.sd}">${f.sd}</span> ${c(f.p)}</span>`).join(" ");
+  let h="";
+  if(o){const g=Math.round((o.now/o.e-1)*100);h=`<div class="fl-row"><span class="fl-big">${o.legs.join(" + ")} <span class="${o.sd}">${o.sd}</span></span><span class="fl-tag">${o.sold?"SELL hit":"open"}</span></div>
+    <div class="fl-row"><span class="mut">Combo est start → now</span><b>${c(o.e)} → ${c(o.now)} <span class="${g>=0?"UP":"DOWN"}">(${g>=0?"+":""}${g}%)</span></b></div>
+    <div class="fl-row"><span class="mut">Sell target (+30%)</span><b class="UP">${c(o.e*FLC.win)}</b></div>
+    <div class="fl-row"><span class="mut">Turned back if under</span><b class="DOWN">${c(o.e*FLC.stop)}</b></div>`}
+  else if(FL.pair){h=`<div class="fl-row"><span class="fl-big">${FL.pair.legs.join(" + ")} <span class="${FL.pair.sd}">${FL.pair.sd}</span></span><span class="fl-tag">${ok?"PAIR":"outside window"}</span></div><div class="fl-row"><span class="mut">Combo est</span><b>${c(FL.pair.e)}</b></div>`}
+  else h=`<div class="mut" style="font-size:14px">${left<180?"Too late in the round to scalp (under 3 min).":"No two coins flipping together yet."}</div>`;
+  if(singles)h+=`<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"><span class="mut" style="font-size:12px">Flipping now:</span>${singles}</div>`;
+  h+=`<p class="mut" style="font-size:12px;margin:8px 0 0">Est price = both legs' live chance multiplied - type Kalshi's real quote before you buy. Paper record: ${n?`${w}/${n} hit +30% (${Math.round(w/n*100)}%)`:"no flips graded yet"}. Fires minutes 2–12.</p>`;
+  box.innerHTML=h; $("flipbox").classList.toggle("hot",!!(o||FL.pair))}
+setInterval(flipTick,3000);
 pull();prices();setInterval(pull,10000);setInterval(prices,3000);setInterval(render,1000);
 setInterval(()=>{if(S&&$("t-board").style.display!=="none")(S.m||[]).forEach(m=>candles(m.n))},15000);
 document.querySelector('[data-t="board"]').addEventListener("click",()=>S&&(S.m||[]).forEach(m=>candles(m.n)));
